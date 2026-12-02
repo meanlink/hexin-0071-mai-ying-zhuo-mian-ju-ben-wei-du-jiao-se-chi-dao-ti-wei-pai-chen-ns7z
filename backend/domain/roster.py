@@ -1,4 +1,5 @@
 from core.errors import DomainError
+from domain import schedule
 
 
 def table(conn,code,*,lock=False):
@@ -30,8 +31,11 @@ def arrival(conn,table_code,alias,minute):
     row=reader(conn,table_code,alias)
     if row["arrival_minute"] is not None:
         raise DomainError(409,"Arrival has already been recorded for this reader")
-    return conn.execute("UPDATE reader_roster SET arrival_minute=%s WHERE table_code=%s AND reader=%s RETURNING *",
-                        (minute,table_code,alias)).fetchone()
+    row=conn.execute("UPDATE reader_roster SET arrival_minute=%s WHERE table_code=%s AND reader=%s RETURNING *",
+                     (minute,table_code,alias)).fetchone()
+    schedule.begin(conn,table_code)
+    schedule.refresh(conn,table_code)
+    return row
 
 
 def detail(conn,code):
